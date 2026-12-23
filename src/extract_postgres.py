@@ -17,7 +17,7 @@ def extract_table_to_parquet(conn, table_name: str, query: str, target_date: str
     start_time = time.time()
     df = pd.read_sql_query(query, conn)
     df["_extracted_at"] = datetime.utcnow().isoformat()
-    df["_partition_date"] = pd.to_datetime(target_date).date()
+    df["partition_date"] = pd.to_datetime(target_date).date()
 
     local_dir = f"/tmp/retail_extract/{target_date}"
     os.makedirs(local_dir, exist_ok=True)

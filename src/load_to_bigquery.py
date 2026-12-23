@@ -34,7 +34,7 @@ def load_parquet_to_bq(target_date: str):
         if is_partitioned:
             job_config.time_partitioning = bigquery.TimePartitioning(
                 type_=bigquery.TimePartitioningType.DAY,
-                field="_partition_date",
+                field="partition_date",
             )
 
         with open(local_file, "rb") as f:
