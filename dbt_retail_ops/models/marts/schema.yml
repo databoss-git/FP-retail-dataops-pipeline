@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: stg_orders
+    description: "Cleaned and deduplicated orders table from PostgreSQL OLTP."
+    columns:
+      - name: order_id
+        tests:
+          - unique
+          - not_null
+      - name: order_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['PAID', 'PENDING', 'CANCELLED', 'REFUNDED']
+      - name: total_amount
+        tests:
+          - not_null
+
+  - name: mart_daily_revenue
+    description: "Daily revenue aggregation by payment method for Finance reporting."
+    columns:
+      - name: order_date
+        tests:
+          - not_null
+      - name: net_revenue
+        tests:
+          - not_null
