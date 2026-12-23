@@ -1,0 +1,16 @@
+# Environment & Secrets
+.env
+*.json
+venv/
+__pycache__/
+
+# Airflow & Logs
+logs/
+*.log
+airflow.cfg
+webserver_config.py
+
+# dbt artifacts
+dbt_retail_ops/target/
+dbt_retail_ops/dbt_packages/
+dbt_retail_ops/logs/
