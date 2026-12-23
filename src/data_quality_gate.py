@@ -8,7 +8,6 @@ GCP_PROJECT = os.getenv("GCP_PROJECT_ID")
 BQ_DATASET_OPS = "retail_ops_meta"
 AUDIT_TABLE = f"{GCP_PROJECT}.{BQ_DATASET_OPS}.ops_pipeline_audit_log"
 
-
 def validate_parquet_quality(target_date: str) -> list:
     """Memeriksa kelengkapan baris, skema, dan null pada primary key sebelum load ke BigQuery."""
     rules = {
@@ -53,7 +52,7 @@ def validate_parquet_quality(target_date: str) -> list:
             "error_message": error_msg,
         })
 
-    # Simpan hasil audit ke BigQuery
+    # Simpan hasil audit ke BigQuery menggunakan Batch Load (kompatibel dengan BigQuery Sandbox)
     log_to_bigquery(audit_records)
 
     if errors:
@@ -61,7 +60,6 @@ def validate_parquet_quality(target_date: str) -> list:
 
     print(f"[QUALITY GATE PASSED] Semua tabel valid untuk tanggal {target_date}")
     return audit_records
-
 
 def log_to_bigquery(records: list):
     if not GCP_PROJECT:
@@ -83,15 +81,15 @@ def log_to_bigquery(records: list):
         bigquery.SchemaField("error_message", "STRING"),
     ]
 
-    table = bigquery.Table(AUDIT_TABLE, schema=schema)
-    client.create_table(table, exists_ok=True)
+    job_config = bigquery.LoadJobConfig(
+        schema=schema,
+        write_disposition=bigquery.WriteDisposition.WRITE_APPEND,
+        source_format=bigquery.SourceFormat.NEWLINE_DELIMITED_JSON,
+    )
 
-    errors = client.insert_rows_json(AUDIT_TABLE, records)
-    if errors:
-        print(f"[WARN] Gagal menulis audit log ke BigQuery: {errors}")
-    else:
-        print(f"[AUDIT LOGGED] {len(records)} baris dicatat ke {AUDIT_TABLE}")
-
+    job = client.load_table_from_json(records, AUDIT_TABLE, job_config=job_config)
+    job.result()
+    print(f"[AUDIT LOGGED] {len(records)} baris dicatat ke {AUDIT_TABLE}")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Run Data Quality Gate & Audit Log")
