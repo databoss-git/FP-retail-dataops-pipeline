@@ -6,9 +6,9 @@ WITH raw_orders AS (
         UPPER(TRIM(payment_method)) AS payment_method,
         CAST(discount_amount AS NUMERIC) AS discount_amount,
         CAST(total_amount AS NUMERIC) AS total_amount,
-        TIMESTAMP_MICROS(CAST(created_at AS INT64)) AS created_at,
-        TIMESTAMP_MICROS(CAST(updated_at AS INT64)) AS updated_at,
-        DATE(TIMESTAMP_MICROS(CAST(created_at AS INT64))) AS order_date,
+        TIMESTAMP_MICROS(DIV(CAST(created_at AS INT64), 1000)) AS created_at,
+        TIMESTAMP_MICROS(DIV(CAST(updated_at AS INT64), 1000)) AS updated_at,
+        DATE(TIMESTAMP_MICROS(DIV(CAST(created_at AS INT64), 1000))) AS order_date,
         ROW_NUMBER() OVER (
             PARTITION BY order_id
             ORDER BY CAST(updated_at AS INT64) DESC, TIMESTAMP(_extracted_at) DESC
