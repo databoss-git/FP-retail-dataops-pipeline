@@ -5,11 +5,7 @@ import requests
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from airflow.operators.bash import BashOperator
-from airflow.providers.google.cloud.transfers.gcs_to_bigquery import GCSToBigQueryOperator
 
-GCP_PROJECT = os.getenv("GCP_PROJECT_ID", "your-gcp-project-id")
-GCS_BUCKET = os.getenv("GCS_BUCKET_NAME", "retail-dataops-lake")
-BQ_RAW_DATASET = "retail_raw"
 ALERT_WEBHOOK_URL = os.getenv("ALERT_WEBHOOK_URL", "")
 
 def send_failure_alert(context):
@@ -59,8 +55,8 @@ default_args = {
 with DAG(
     dag_id="daily_retail_ops_elt",
     default_args=default_args,
-    description="Daily idempotent ELT pipeline with Data Quality Gate, BigQuery Partition Load, and dbt",
-    schedule="0 22 * * *",  # 05:00 WIB (22:00 UTC H-1)
+    description="Daily idempotent ELT pipeline with Data Quality Gate, BigQuery Sandbox Load, and dbt",
+    schedule="0 22 * * *",
     start_date=datetime(2026, 12, 20),
     catchup=False,
     max_active_runs=1,
@@ -68,7 +64,7 @@ with DAG(
 ) as dag:
 
     extract_oltp_task = PythonOperator(
-        task_id="extract_postgres_to_gcs",
+        task_id="extract_postgres_to_parquet",
         python_callable=run_python_script,
         op_kwargs={"script_path": "/opt/airflow/src/extract_postgres.py", "ds": "{{ ds }}"},
     )
@@ -79,32 +75,15 @@ with DAG(
         op_kwargs={"script_path": "/opt/airflow/src/data_quality_gate.py", "ds": "{{ ds }}"},
     )
 
-    tables = ["customers", "products", "orders", "order_items"]
-    load_tasks = []
-
-    for table in tables:
-        is_partitioned = table in ["orders", "order_items"]
-        destination_table = (
-            f"{GCP_PROJECT}.{BQ_RAW_DATASET}.{table}${{{{ ds_nodash }}}}"
-            if is_partitioned
-            else f"{GCP_PROJECT}.{BQ_RAW_DATASET}.{table}"
-        )
-
-        load_bq = GCSToBigQueryOperator(
-            task_id=f"load_{table}_to_bq_raw",
-            bucket=GCS_BUCKET,
-            source_objects=[f"raw/{table}/dt={{{{ ds }}}}/{table}.parquet"],
-            destination_project_dataset_table=destination_table,
-            source_format="PARQUET",
-            write_disposition="WRITE_TRUNCATE",
-            create_disposition="CREATE_IF_NEEDED",
-            time_partitioning={"type": "DAY", "field": "_partition_date"} if is_partitioned else None,
-        )
-        load_tasks.append(load_bq)
+    load_bq_raw_task = PythonOperator(
+        task_id="load_parquet_to_bigquery_raw",
+        python_callable=run_python_script,
+        op_kwargs={"script_path": "/opt/airflow/src/load_to_bigquery.py", "ds": "{{ ds }}"},
+    )
 
     dbt_run_and_test = BashOperator(
         task_id="dbt_build_and_test",
-        bash_command="cd /opt/airflow/dbt_retail_ops && dbt build --profiles-dir . --vars '{\"execution_date\": \"{{ ds }}\"}'",
+        bash_command="cd /opt/airflow/dbt_retail_ops && dbt build&& dbt build /home/airflow/.local/bin/dbt build --profiles-dir . --vars '{\"execution_date\": \"{{ ds }}\"}'",
     )
 
-    extract_oltp_task >> quality_gate_task >> load_tasks >> dbt_run_and_test
+    extract_oltp_task >> quality_gate_task >> load_bq_raw_task >> dbt_run_and_test

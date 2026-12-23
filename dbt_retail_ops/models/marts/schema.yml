@@ -12,7 +12,8 @@ models:
         tests:
           - not_null
           - accepted_values:
-              values: ['PAID', 'PENDING', 'CANCELLED', 'REFUNDED']
+              arguments:
+                values: ['PAID', 'PENDING', 'CANCELLED', 'REFUNDED']
       - name: total_amount
         tests:
           - not_null
