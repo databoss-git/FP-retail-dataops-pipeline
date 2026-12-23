@@ -83,7 +83,7 @@ with DAG(
 
     dbt_run_and_test = BashOperator(
         task_id="dbt_build_and_test",
-        bash_command="cd /opt/airflow/dbt_retail_ops && dbt build&& dbt build /home/airflow/.local/bin/dbt build --profiles-dir . --vars '{\"execution_date\": \"{{ ds }}\"}'",
+        bash_command="cd /opt/airflow/dbt_retail_ops && /home/airflow/.local/bin/dbt build --profiles-dir . --vars '{\"execution_date\": \"{{ ds }}\"}'",
     )
 
     extract_oltp_task >> quality_gate_task >> load_bq_raw_task >> dbt_run_and_test
