@@ -1,4 +1,3 @@
-cat << 'EOF' > README.md
 # Retail DataOps Pipeline (`FP-retail-dataops-pipeline`)
 
 **Production-grade idempotent ELT pipeline** dengan pengecekan kualitas data otomatis (*data quality gates*), pemantauan SLA harian, notifikasi kegagalan (*failure alerting*), pencatatan log audit metadata, serta panduan pemulihan insiden (*incident runbook*).
@@ -84,22 +83,41 @@ FP-retail-dataops-pipeline/
 
 ---
 
-## Cara Menjalankan Secara Lokal
+## Cara Menjalankan & Menghentikan Layanan (Start & Stop)
 
-1. **Clone repositori & siapkan environment:**
+### A. Persiapan Awal (Hanya Sekali)
+1. **Clone repositori & siapkan file environment (`.env`):**
    ```bash
    git clone https://github.com
    cd FP-retail-dataops-pipeline
    echo -e "AIRFLOW_UID=50000\nGCP_PROJECT_ID=your-project-id\nGCS_BUCKET_NAME=your-bucket-name" > .env
    ```
-2. **Letakkan kredensial Service Account GCP** sebagai `gcp-key.json` di root folder.
-3. **Jalankan seluruh layanan (PostgreSQL OLTP & Airflow):**
+2. **Letakkan kredensial Service Account GCP** sebagai `gcp-key.json` di folder utama (*root*).
+3. **Atur izin folder Airflow:**
    ```bash
+   mkdir -p logs dags plugins
    chmod -R 777 logs dags plugins
+   ```
+
+### B. Menjalankan Layanan (Start)
+1. **Jalankan seluruh container (PostgreSQL OLTP & Airflow):**
+   ```bash
    docker compose up -d --build
    ```
-4. **Isi data transaksi simulasi & akses Airflow UI (`http://localhost:8080`):**
+2. **Isi data transaksi simulasi ke PostgreSQL OLTP:**
    ```bash
    python3 src/generate_retail_data.py --date 2026-12-23 --orders 40
    ```
-EOF
+3. **Akses Airflow Web UI:**
+   * Buka browser ke `http://localhost:8080` (Login default: `airflow` / `airflow`).
+   * Aktifkan (*unpause*) DAG `daily_retail_ops_elt` untuk memulai eksekusi pipeline.
+
+### C. Menghentikan Layanan (Stop)
+* **Hentikan container sementara (data database tetap tersimpan):**
+  ```bash
+  docker compose down
+  ```
+* **Hentikan container & hapus seluruh volume database (reset bersih dari awal):**
+  ```bash
+  docker compose down -v
+  ```
